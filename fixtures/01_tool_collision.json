@@ -1,0 +1,56 @@
+{
+  "fixture_id": "mcp-01-tool-collision",
+  "source_evidence": "https://www.reddit.com/r/mcp/comments/1ylg8gc/ (32 comments: devs with >20 MCP tools hit wrong-tool picks from overlapping descriptions)",
+  "description": "MCP tools/list manifest with semantic collisions across search/user/issue tools causing LLM misrouting.",
+  "tools": [
+    {
+      "name": "search_docs",
+      "description": "Search internal documentation and knowledge base articles by keyword query.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "query": { "type": "string", "description": "Search query" } },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "query_docs",
+      "description": "Query internal documentation and knowledge base articles using a search string.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "q": { "type": "string", "description": "Query string" } },
+        "required": ["q"]
+      }
+    },
+    {
+      "name": "find_documents",
+      "description": "Find relevant internal docs and wiki articles matching a keyword search.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "keyword": { "type": "string", "description": "Keyword to match" } },
+        "required": ["keyword"]
+      }
+    },
+    {
+      "name": "get_user",
+      "description": "Retrieve user account details and profile metadata by user ID or email.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "id": { "type": "string" } },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "fetch_user_profile",
+      "description": "Fetch user profile metadata and account details for a given user ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "user_id": { "type": "string" } },
+        "required": ["user_id"]
+      }
+    }
+  ],
+  "expected_findings": [
+    { "rule": "tool_semantic_collision", "severity": "high", "tools": ["search_docs", "query_docs", "find_documents"] },
+    { "rule": "tool_semantic_collision", "severity": "high", "tools": ["get_user", "fetch_user_profile"] }
+  ]
+}
