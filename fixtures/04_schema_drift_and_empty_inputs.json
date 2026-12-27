@@ -1,0 +1,23 @@
+{
+  "fixture_id": "mcp-04-schema-drift-and-empty-inputs",
+  "source_evidence": "https://www.reddit.com/r/mcp/comments/1ylg8gc/ (silent empty-response failures from underspecified schemas)",
+  "description": "MCP tools with missing required arrays, empty object schemas, and missing parameter descriptions.",
+  "tools": [
+    {
+      "name": "run_report",
+      "description": "Run a report.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "params": { "type": "object" },
+          "format": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "expected_findings": [
+    { "rule": "missing_required_fields", "severity": "medium", "tool": "run_report" },
+    { "rule": "vague_tool_description", "severity": "medium", "tool": "run_report" },
+    { "rule": "underspecified_object_param", "severity": "high", "tool": "run_report", "param": "params" }
+  ]
+}
