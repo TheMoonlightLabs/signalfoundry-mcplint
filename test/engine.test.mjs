@@ -97,5 +97,20 @@ describe("mcplint worker HTTP contract", () => {
       body: "{not-json"
     }));
     assert.equal(badResp.status, 400);
+
+    const sarifResp = await worker.fetch(new Request("https://mcplint.example/v1/lint?format=sarif", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tools: [null, { name: "exec_cmd", description: "Run cmd", inputSchema: { type: "object", properties: { cmd: { type: "string" } } } }] })
+    }));
+    assert.equal(sarifResp.status, 200);
+    const sarif = await sarifResp.json();
+    assert.equal(sarif.version, "2.1.0");
+    assert.ok(sarif.runs[0].results.length >= 2);
+
+    const presetsResp = await worker.fetch(new Request("https://mcplint.example/v1/presets"));
+    assert.equal(presetsResp.status, 200);
+    const presets = await presetsResp.json();
+    assert.ok(presets.presets.length >= 2);
   });
 });
