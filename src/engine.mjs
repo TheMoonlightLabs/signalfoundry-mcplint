@@ -1,7 +1,7 @@
 // mcplint — Core MCP Tool-Schema Linter, Collision, Token-Bloat & Security Engine
 // Zero external dependencies; safe for Cloudflare Workers & Node.js 22+
 
-export const ENGINE_VERSION = "0.1.0";
+export const ENGINE_VERSION = "0.2.0";
 export const MAX_TOOLS = 200;
 export const MAX_PAYLOAD_BYTES = 262144; // 256 KiB
 
@@ -137,7 +137,18 @@ export function lintMcpTools(payload, options = {}) {
   let totalTokens = 0;
 
   for (let i = 0; i < tools.length; i++) {
-    const t = tools[i] || {};
+    const rawTool = tools[i];
+    if (!rawTool || typeof rawTool !== "object" || Array.isArray(rawTool)) {
+      findings.push({
+        rule_id: "MCP-AMB-003",
+        category: "ambiguity",
+        severity: "warning",
+        tool: `invalid_tool_${i}`,
+        message: `Tool entry at index ${i} is not a JSON object.`
+      });
+      continue;
+    }
+    const t = rawTool;
     const name = typeof t.name === "string" && t.name.trim() ? t.name.trim() : `unnamed_tool_${i}`;
     const desc = typeof t.description === "string" ? t.description : "";
     const schema = t.inputSchema && typeof t.inputSchema === "object" ? t.inputSchema : null;
@@ -350,5 +361,41 @@ export function lintMcpTools(payload, options = {}) {
     collisions: collisions.slice(0, 50),
     tools: toolMetrics,
     findings
+  };
+}
+
+export function toSarif(report) {
+  const levelMap = { critical: "error", warning: "warning", info: "note" };
+  return {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "mcplint",
+            version: report.engine_version || ENGINE_VERSION,
+            informationUri: "https://github.com/TheMoonlightLabs/signalfoundry-mcplint",
+            rules: RULES.map((r) => ({
+              id: r.id,
+              shortDescription: { text: r.title },
+              defaultConfiguration: { level: levelMap[r.severity] || "warning" }
+            }))
+          }
+        },
+        results: (report.findings || []).map((f) => ({
+          ruleId: f.rule_id,
+          level: levelMap[f.severity] || "warning",
+          message: { text: `[${f.tool}] ${f.message}` },
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: "mcp-tools.json" }
+              }
+            }
+          ]
+        }))
+      }
+    ]
   };
 }
