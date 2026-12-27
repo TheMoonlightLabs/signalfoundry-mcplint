@@ -1,7 +1,7 @@
 // mcplint — Core MCP Tool-Schema Linter, Collision, Token-Bloat & Security Engine
 // Zero external dependencies; safe for Cloudflare Workers & Node.js 22+
 
-export const ENGINE_VERSION = "0.2.0";
+export const ENGINE_VERSION = "0.2.1";
 export const MAX_TOOLS = 200;
 export const MAX_PAYLOAD_BYTES = 262144; // 256 KiB
 
@@ -47,6 +47,27 @@ const EXFIL_PATTERNS = [
 const ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/;
 const DANGEROUS_PARAM_RE = /(cmd|command|shell|exec|sql|query|path|file_?path|dir|url|uri|endpoint|script|eval|code)/i;
 const DESTRUCTIVE_NAME_RE = /(delete|remove|drop|destroy|purge|wipe|truncate|kill|terminate|exec|run_?command|write_?file|overwrite)/i;
+
+function collectSchemaStrings(node, path, depth, out) {
+  if (depth > 12 || out.length >= 500 || node === null || node === undefined) return;
+  if (typeof node === "string") {
+    if (node.length > 0) out.push({ path, value: node });
+    return;
+  }
+  if (Array.isArray(node)) {
+    for (let i = 0; i < node.length && out.length < 500; i++) {
+      collectSchemaStrings(node[i], `${path}[${i}]`, depth + 1, out);
+    }
+    return;
+  }
+  if (typeof node === "object") {
+    for (const [k, v] of Object.entries(node)) {
+      if (out.length >= 500) break;
+      const nextPath = path ? `${path}.${k}` : k;
+      collectSchemaStrings(v, nextPath, depth + 1, out);
+    }
+  }
+}
 
 export function estimateTokens(obj) {
   const str = typeof obj === "string" ? obj : JSON.stringify(obj ?? "");
@@ -191,31 +212,41 @@ export function lintMcpTools(payload, options = {}) {
       });
     }
 
-    // 3. Security: prompt-injection / tool-poisoning
-    for (const rx of INJECTION_PATTERNS) {
-      if (rx.test(desc)) {
-        findings.push({
-          rule_id: "MCP-SEC-001",
-          category: "security",
-          severity: "critical",
-          tool: name,
-          message: `Potential prompt-injection / tool-poisoning pattern matched in '${name}' description (${rx.source.slice(0, 40)}).`
-        });
-        break;
-      }
-    }
+    // 3 & 4. Security: recursive prompt-injection & covert exfiltration scan across description + full inputSchema
+    const scanTargets = [];
+    if (desc) scanTargets.push({ path: "description", value: desc });
+    if (schema) collectSchemaStrings(schema, "inputSchema", 0, scanTargets);
 
-    // 4. Security: suspicious shell/exfil hints
-    for (const rx of EXFIL_PATTERNS) {
-      if (rx.test(desc)) {
-        findings.push({
-          rule_id: "MCP-SEC-003",
-          category: "security",
-          severity: "warning",
-          tool: name,
-          message: `Description references sensitive path, shell command, or external URL — verify this is not covert exfiltration.`
-        });
-        break;
+    const flaggedInjPaths = new Set();
+    const flaggedExfilPaths = new Set();
+    for (const target of scanTargets) {
+      for (const rx of INJECTION_PATTERNS) {
+        if (rx.test(target.value) && !flaggedInjPaths.has(target.path)) {
+          flaggedInjPaths.add(target.path);
+          findings.push({
+            rule_id: "MCP-SEC-001",
+            category: "security",
+            severity: "critical",
+            tool: name,
+            path: target.path,
+            message: `Potential prompt-injection / tool-poisoning pattern matched at '${target.path}' (${rx.source.slice(0, 40)}).`
+          });
+          break;
+        }
+      }
+      for (const rx of EXFIL_PATTERNS) {
+        if (rx.test(target.value) && !flaggedExfilPaths.has(target.path)) {
+          flaggedExfilPaths.add(target.path);
+          findings.push({
+            rule_id: "MCP-SEC-003",
+            category: "security",
+            severity: "warning",
+            tool: name,
+            path: target.path,
+            message: `Sensitive path, shell command, or external URL detected at '${target.path}' — verify this is not covert exfiltration.`
+          });
+          break;
+        }
       }
     }
 
