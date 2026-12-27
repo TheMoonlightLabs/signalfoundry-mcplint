@@ -1,0 +1,37 @@
+{
+  "fixture_id": "mcp-02-token-bloat",
+  "source_evidence": "https://www.reddit.com/r/mcp/comments/1yrn7pa/ (94,000+ MCP servers; 'how do I give it the right 5 tools without eating the whole context window?')",
+  "description": "MCP tools/list manifest with bloated descriptions, redundant nested schema boilerplate, and huge inline enums that burn >2,000 tokens for 2 tools.",
+  "tools": [
+    {
+      "name": "enterprise_crm_super_query",
+      "description": "This comprehensive enterprise CRM super query tool allows an AI assistant or autonomous agent to search, filter, sort, paginate, aggregate, export, and inspect customer relationship management records including accounts, contacts, leads, opportunities, campaigns, support tickets, billing invoices, renewal schedules, territory assignments, and custom objects. Always make sure to validate the workspace ID before calling this tool, and never pass null values for optional arrays unless explicitly instructed by the user. Note that dates must be formatted in ISO-8601 UTC format (YYYY-MM-DDTHH:MM:SSZ) and pagination cursors expire after 300 seconds. If you receive a 429 rate limit error, wait 5 seconds and retry with a smaller page_size. For legacy compatibility with v1 clients, deprecated fields are still accepted but ignored silently.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity_type": {
+            "type": "string",
+            "enum": [
+              "account", "contact", "lead", "opportunity", "campaign", "ticket", "invoice",
+              "renewal", "territory", "custom_object_1", "custom_object_2", "custom_object_3",
+              "audit_log", "webhook_event", "email_template", "call_recording", "meeting_note",
+              "quote", "contract", "subscription", "usage_record", "credit_memo"
+            ],
+            "description": "The exact entity type to query from the enterprise CRM data warehouse."
+          },
+          "filters": {
+            "type": "object",
+            "description": "Arbitrary nested filter object with AND/OR boolean combinators and field operators.",
+            "additionalProperties": true
+          }
+        },
+        "required": ["entity_type"]
+      }
+    }
+  ],
+  "expected_findings": [
+    { "rule": "description_token_bloat", "severity": "high", "tool": "enterprise_crm_super_query" },
+    { "rule": "excessive_enum_size", "severity": "medium", "tool": "enterprise_crm_super_query" },
+    { "rule": "untyped_additional_properties", "severity": "medium", "tool": "enterprise_crm_super_query" }
+  ]
+}
