@@ -1,0 +1,43 @@
+{
+  "fixture_id": "mcp-03-rbac-scope-leak",
+  "source_evidence": "https://www.reddit.com/r/mcp/comments/1ysgbzy/ (31 comments: Crisphive dev — MCP OAuth scope opened entire dispatch board to technician's agent & kept working after suspension)",
+  "description": "MCP manifest + RBAC metadata where broad scopes bypass app-level row scoping and lack live revocation checks.",
+  "auth_policy": {
+    "token_model": "static_oauth_scope",
+    "checks_user_suspension_per_call": false,
+    "enforces_row_level_filter": false
+  },
+  "tools": [
+    {
+      "name": "list_dispatch_jobs",
+      "description": "List all field service dispatch jobs across all customers and technicians.",
+      "x-required-scope": "dispatch:read",
+      "x-row-scope": null,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "technician_id": { "type": "string", "description": "Optional technician filter" },
+          "include_customer_pii": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    {
+      "name": "delete_customer_record",
+      "description": "Permanently delete a customer record and billing history.",
+      "x-required-scope": "admin:*",
+      "x-human-approval-required": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customer_id": { "type": "string" }
+        },
+        "required": ["customer_id"]
+      }
+    }
+  ],
+  "expected_findings": [
+    { "rule": "missing_row_level_scope", "severity": "critical", "tool": "list_dispatch_jobs" },
+    { "rule": "missing_suspension_revocation_check", "severity": "critical", "scope": "auth_policy" },
+    { "rule": "destructive_tool_without_approval", "severity": "high", "tool": "delete_customer_record" }
+  ]
+}
